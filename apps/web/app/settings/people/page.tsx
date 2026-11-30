@@ -1,11 +1,13 @@
-import { hasFreshStepUp, listInvitations, listPeople, type InvitationStatus } from "@tc-hunter/db";
+import { hasFreshStepUp, listInvitations, listPeople, welcomeVideoForAdmin, WELCOME_VIDEO_MAX_BYTES, type InvitationStatus, type Person, type WelcomeVideo } from "@tc-hunter/db";
 import { t } from "@tc-hunter/domain";
 import { TopBar } from "@/components/TopBar";
 import { flashOf, type PageProps } from "@/lib/profile";
 import { app, requireSession } from "@/lib/server";
 import { ConfirmCard, NeedsConfirm, SettingsHeader } from "../shared";
-import { accessAction, adminRoleAction, revokeAction, twoStepResetAction } from "./actions";
+import { videoFileExists } from "@/lib/welcomeVideo";
+import { accessAction, adminRoleAction, removeWelcomeVideoAction, revokeAction, twoStepResetAction } from "./actions";
 import { InviteForm, RemakeForm, ResetLinkForm } from "./InviteForms";
+import { WelcomeVideoUpload } from "./WelcomeVideoUpload";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +32,7 @@ export default async function PeoplePage(props: PageProps) {
     );
   }
   const who = { userAccountId: session.userAccountId, applicantId: session.applicantId };
-  const [people, invitations] = await Promise.all([listPeople(pool, who), listInvitations(pool, who)]);
+  const [people, invitations, video] = await Promise.all([listPeople(pool, who), listInvitations(pool, who), welcomeVideoForAdmin(pool, who)]);
   const fresh = hasFreshStepUp(session, cfg);
   const adminCount = people.filter((p) => p.isAdmin && p.accessOn).length;
   return (
@@ -43,11 +45,13 @@ export default async function PeoplePage(props: PageProps) {
         <InviteForm />
       </section>
 
+      <WelcomeVideoCard video={video} />
+
       <section className="card" id="people">
         <h2>People</h2>
         {!fresh ? <NeedsConfirm what="Changing someone's access, password, two-step sign-in or admin role" /> : null}
         <table className="report">
-          <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Joined</th><th scope="col">Two-step sign-in</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
+          <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Joined</th><th scope="col">Two-step sign-in</th><th scope="col">Welcome video</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
           <tbody>
             {people.map((p) => (
               <tr key={p.userAccountId}>
@@ -55,6 +59,7 @@ export default async function PeoplePage(props: PageProps) {
                 <td>{p.email}</td>
                 <td>{day(p.joinedAt)}</td>
                 <td>{p.twoStep ? "On" : p.hasPasskey ? "Passkey" : "Off"}</td>
+                <td>{watchStatus(p, video)}</td>
                 <td className={p.accessOn ? undefined : "error"}>{p.accessOn ? "Active" : "Access off"}</td>
                 <td>
                   {fresh ? (
@@ -124,5 +129,50 @@ export default async function PeoplePage(props: PageProps) {
 
       <ConfirmCard session={session} back="/settings/people" why="Changing someone's access, password, two-step sign-in or admin role needs a fresh check that it's you." />
     </>
+  );
+}
+
+/** The People list's "Welcome video" column. */
+function watchStatus(p: Person, video: WelcomeVideo | null): string {
+  if (p.welcomeVideoDue && video && !p.isAdmin) return p.welcomeVideoDoneAt ? `Asked to watch the new one (last watched ${day(p.welcomeVideoDoneAt)})` : "Not yet";
+  if (p.welcomeVideoDoneAt) return `Watched ${day(p.welcomeVideoDoneAt)}`;
+  if (p.isAdmin) return "Not asked (admin)";
+  return p.welcomeVideoDue ? "Asked when a video is set" : "Not asked";
+}
+
+const size = (b: number) => b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+
+/**
+ * Welcome video (Yong, 2026-11-30): new people watch it to the end on their first sign-in before
+ * using TC Hunter. Upload one, replace it with a newer version, or remove it.
+ */
+function WelcomeVideoCard({ video }: { video: WelcomeVideo | null }) {
+  const missing = video && !videoFileExists(video.storedName);
+  return (
+    <section className="card" id="welcome-video">
+      <h2>Welcome video</h2>
+      <p className="muted">
+        Someone signing in for the first time watches this to the end before they can use TC Hunter.
+        Admins are never asked. With no video here, nobody waits.
+      </p>
+      {video ? (
+        <>
+          <p>
+            <strong>{video.originalName}</strong> <span className="muted">· {size(video.sizeBytes)} · uploaded {day(video.uploadedAt)}{video.uploadedBy ? ` by ${video.uploadedBy}` : ""}
+            {video.everyone ? " · everyone was asked to watch it" : " · new people watch it"}</span>
+          </p>
+          {missing ? (
+            <p className="error">This video's file is missing on the server, so nobody is being asked to watch it. Upload it again.</p>
+          ) : (
+            <video src={`/api/welcome-video?v=${video.id}`} controls playsInline preload="metadata" style={{ width: "100%", maxWidth: 560, background: "#000", borderRadius: 8 }} />
+          )}
+          <form action={removeWelcomeVideoAction} style={{ margin: "12px 0" }}>
+            <button className="link danger">Remove this video</button>
+            <span className="muted small"> Nobody is asked to watch a video until you upload another.</span>
+          </form>
+        </>
+      ) : <p>No welcome video yet.</p>}
+      <WelcomeVideoUpload hasVideo={Boolean(video)} maxBytes={WELCOME_VIDEO_MAX_BYTES} />
+    </section>
   );
 }

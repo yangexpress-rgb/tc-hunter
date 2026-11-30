@@ -46,6 +46,11 @@ export interface Session {
   reauthAt: Date;
   /** Can manage accounts and invitations (People in Settings). Admin actions check again in the database. */
   isAdmin: boolean;
+  /**
+   * The welcome video this person must watch before anything else (first sign-in, or the admin
+   * asked everyone to watch a new version). Null when nothing is owed, no video is set, or they're an admin.
+   */
+  welcomeVideo?: { id: string; storedName: string } | null;
 }
 
 /** True when this person must turn on two-step sign-in before doing anything else. */
@@ -298,8 +303,10 @@ export async function getSession(pool: pg.Pool, cfg: AppConfig, token: string | 
     if (!s) return null;
     await c.query("SELECT set_config('app.user_account_id', $1, true)", [s.user_account_id]);
     const p = await c.query(
-      `SELECT a.email, a.mfa_enabled, a.is_admin, p.id AS applicant_id, p.preferred_name
-       FROM user_account a JOIN applicant p ON p.user_account_id = a.id WHERE a.id = $1 AND a.disabled_at IS NULL`,
+      `SELECT a.email, a.mfa_enabled, a.is_admin, p.id AS applicant_id, p.preferred_name, v.id AS video_id, v.stored_name AS video_name
+       FROM user_account a JOIN applicant p ON p.user_account_id = a.id
+       LEFT JOIN welcome_video v ON v.removed_at IS NULL AND a.welcome_video_due AND NOT a.is_admin
+       WHERE a.id = $1 AND a.disabled_at IS NULL`,
       [s.user_account_id],
     );
     const row = p.rows[0] ? { ...p.rows[0], id: s.id, user_account_id: s.user_account_id, reauth_at: s.reauth_at } : null;
@@ -313,6 +320,7 @@ export async function getSession(pool: pg.Pool, cfg: AppConfig, token: string | 
       mfaEnabled: row.mfa_enabled,
       reauthAt: row.reauth_at,
       isAdmin: row.is_admin === true,
+      welcomeVideo: row.video_id ? { id: row.video_id, storedName: row.video_name } : null,
     };
   });
 }

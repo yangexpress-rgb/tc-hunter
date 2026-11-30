@@ -1,8 +1,10 @@
 "use server";
 import { redirect } from "next/navigation";
-import { createInvitation, createPasswordReset, remakeInvitation, resetTwoStep, revokeInvitation, setAccess, setAdmin } from "@tc-hunter/db";
+import { unlink } from "node:fs/promises";
+import { createInvitation, createPasswordReset, removeWelcomeVideo, remakeInvitation, resetTwoStep, revokeInvitation, setAccess, setAdmin } from "@tc-hunter/db";
 import { errorCode, plainError, t, type L1Key } from "@tc-hunter/domain";
 import { app, requireSession } from "@/lib/server";
+import { videoPath } from "@/lib/welcomeVideo";
 
 /** What the invite form shows: the code once, right after it is made, and never again. */
 export type InviteState = { email?: string; code?: string; link?: string; expires?: string; error?: string };
@@ -118,4 +120,17 @@ export async function adminRoleAction(form: FormData): Promise<void> {
   }
   // Stepping down: the People page is no longer yours.
   redirect(!on && id === session.userAccountId && !to.includes("e=") ? "/settings?saved=1" : to);
+}
+
+/** Removes the welcome video: nobody is asked to watch one until a new one is uploaded. Its file is deleted. */
+export async function removeWelcomeVideoAction(): Promise<void> {
+  const { who } = await admin();
+  let to = "/settings/people?saved=1#welcome-video";
+  try {
+    const gone = await removeWelcomeVideo(app().pool, who);
+    if (gone) await unlink(videoPath(gone.storedName)).catch(() => {});
+  } catch (e) {
+    to = `/settings/people?e=${errorCode(e) ?? "TC_UNKNOWN"}#welcome-video`;
+  }
+  redirect(to);
 }

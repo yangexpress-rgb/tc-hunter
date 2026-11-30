@@ -17,7 +17,7 @@ import { withAdminScope, type AdminContext } from "./context";
  */
 
 /** Writes an audit event with actor "admin" into the admin's own audit chain. */
-async function auditAsAdmin(c: pg.PoolClient, who: AdminContext, action: AuditAction, objectType: string, objectId: string, payload: Record<string, unknown>) {
+export async function auditAsAdmin(c: pg.PoolClient, who: AdminContext, action: AuditAction, objectType: string, objectId: string, payload: Record<string, unknown>) {
   await c.query("SELECT set_config('app.applicant_id', $1, true)", [who.applicantId]);
   try {
     await recordAudit(c, action, { objectType, objectId, payload });
@@ -103,6 +103,10 @@ export interface Person {
   isAdmin: boolean;
   accessOn: boolean;
   isYou: boolean;
+  /** Still owes the welcome video (only matters while one is set, and never for admins). */
+  welcomeVideoDue: boolean;
+  /** When they last watched a welcome video to the end. */
+  welcomeVideoDoneAt: Date | null;
 }
 
 /** Everyone with an account, oldest first. Account details only: no applicant data. */
@@ -112,6 +116,7 @@ export async function listPeople(pool: pg.Pool, who: AdminContext): Promise<Pers
       userAccountId: r.user_account_id, email: r.email, preferredName: r.preferred_name ?? null, joinedAt: r.joined_at,
       twoStep: r.mfa_enabled, hasPasskey: r.has_passkey, isAdmin: r.is_admin, accessOn: r.disabled_at === null,
       isYou: r.user_account_id === who.userAccountId,
+      welcomeVideoDue: r.welcome_video_due, welcomeVideoDoneAt: r.welcome_video_done_at ?? null,
     })));
 }
 

@@ -88,6 +88,10 @@ export const AUDIT_ALLOWED_KEYS = {
   "admin.password_reset_done": ["account_ref"],
   "admin.two_step_reset": ["account_ref"],
   "admin.role_changed": ["account_ref", "is_admin"],
+  // Welcome video (Yong, 2026-11-30): the admin adds or removes it; each person finishing it.
+  "welcome_video.uploaded": ["video_ref", "everyone"],
+  "welcome_video.removed": ["video_ref"],
+  "welcome_video.watched": ["video_ref"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof AUDIT_ALLOWED_KEYS;
