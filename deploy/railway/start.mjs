@@ -19,10 +19,13 @@ const env = { ...process.env };
 const DATA = env.TC_DATA_DIR || "/data";
 const VAULT = `${DATA}/vault`;
 const BACKUPS = `${DATA}/backups`;
+// The welcome video the admin uploads (Settings › People). Not in the nightly backup: the admin keeps the original.
+const MEDIA = `${DATA}/media`;
 
 // 1. The volume: Railway mounts it owned by root. Make it ours, then stop being root.
 mkdirSync(VAULT, { recursive: true, mode: 0o700 });
 mkdirSync(BACKUPS, { recursive: true, mode: 0o700 });
+mkdirSync(MEDIA, { recursive: true, mode: 0o700 });
 if (process.getuid?.() === 0) {
   execFileSync("chown", ["-R", "1000:1000", DATA]);  // the image's "node" user
   process.setgid(1000);
@@ -40,6 +43,7 @@ if (!env.DATABASE_URL && env.DATABASE_OWNER_URL && env.DB_APP_PASSWORD) {
 }
 if (!env.TC_PUBLIC_ORIGIN && env.RAILWAY_PUBLIC_DOMAIN) env.TC_PUBLIC_ORIGIN = `https://${env.RAILWAY_PUBLIC_DOMAIN}`;
 env.TC_VAULT_DIR = VAULT;
+env.TC_MEDIA_DIR = MEDIA;
 // "Your turn" live view: the web app reaches the worker's paused pages on 127.0.0.1 with a key made fresh at
 // every start, so it never has to be set or kept anywhere (an app restart closes paused pages anyway).
 env.TC_LIVE_KEY = randomBytes(32).toString("hex");

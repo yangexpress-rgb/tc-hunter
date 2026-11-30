@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type pg from "pg";
 import { aiProviderSource, aiRefusalSink, aiUsageSink, createPool, getSession, loadConfig, loadSecretStore, mustSetUpMfa, type AppConfig, type Session } from "@tc-hunter/db";
+import { videoFileExists } from "./welcomeVideo";
 import { createLogger, deviceLabel, setAiEventLog, setAiProviderSource, setRefusalSink, setUsageSink, type SecretStore } from "@tc-hunter/domain";
 
 export const SESSION_COOKIE = "tc_session";
@@ -59,11 +60,18 @@ export async function clearSessionCookie(): Promise<void> {
 /**
  * Every signed-in page and action starts here. No session: back to sign-in.
  * Two-step sign-in not set up yet (and required): to its setup page, nothing else.
+ * Welcome video still owed (first sign-in, Yong 2026-11-30): to the video, nothing else.
  */
 export async function requireSession(): Promise<Session> {
   const session = await requireSessionForSetup();
   if (mustSetUpMfa(session, app().cfg)) redirect("/setup-two-step");
+  if (welcomeVideoOwed(session)) redirect("/welcome");
   return session;
+}
+
+/** True when this person must watch the welcome video first (and its file is really there). */
+export function welcomeVideoOwed(session: Session): boolean {
+  return Boolean(session.welcomeVideo && videoFileExists(session.welcomeVideo.storedName));
 }
 
 /** Only for the two-step setup page and its actions: a signed-in person who may not have two-step on yet. */
