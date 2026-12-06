@@ -23,6 +23,9 @@ set_var() {
   mv .env.tmp .env
 }
 rssh() { railway ssh --project "$PROJECT" --environment production --service "$SERVICE" -- "$@"; }
+# The database is read from inside Railway's Postgres service (it has pg_dump and psql; the app image may not).
+DB_SERVICE="${RAILWAY_DB_SERVICE:-Postgres}"
+dbssh() { railway ssh --project "$PROJECT" --environment production --service "$DB_SERVICE" -- "$@"; }
 
 COUNTS_SQL="select 'user_account' t, count(*) from user_account union all select 'applicant', count(*) from applicant union all select 'job_posting', count(*) from job_posting union all select 'match', count(*) from match union all select 'application', count(*) from application union all select 'document', count(*) from document union all select 'answer_bank_item', count(*) from answer_bank_item union all select 'standing_answer', count(*) from standing_answer union all select 'resume_file', count(*) from resume_file union all select 'application_stage_event', count(*) from application_stage_event order by 1"
 work="$(pwd)/import"
@@ -40,7 +43,7 @@ rm -f "$work/vars.json"
 
 echo "2/4 Database (dumped inside Railway)…"
 # base64 keeps the binary dump intact through the terminal connection; \r and banner lines are dropped.
-rssh sh -c 'pg_dump --format=custom --no-owner "$DATABASE_OWNER_URL" | base64 -w 76; echo "#END $(pg_dump --version)"' \
+dbssh sh -c 'pg_dump --format=custom --no-owner -d "${PGDATABASE:-railway}" | base64 -w 76; echo "#END $(pg_dump --version)"' \
   | tr -d '\r' > "$work/db.b64"
 grep -q '^#END ' "$work/db.b64" || { echo "The database copy didn't finish. Nothing on this Mac was changed."; exit 1; }
 grep -E '^[A-Za-z0-9+/=]+$' "$work/db.b64" | base64 -D > "$work/db.dump"
@@ -49,7 +52,8 @@ echo "   $(wc -c < "$work/db.dump" | tr -d ' ') bytes"
 mkdir -p "$keep"
 cp "$work/db.dump" "$keep/railway.dump"
 ( cd "$keep" && shasum -a 256 railway.dump > railway.dump.sha256 && wc -c < railway.dump | tr -d ' ' > railway.dump.size )
-rssh sh -c "psql \"\$DATABASE_OWNER_URL\" -At -F ' ' -c \"$COUNTS_SQL\"" | tr -d '\r' | grep -E '^[a-z_]+ [0-9]+$' > "$keep/counts-railway.txt"
+dbssh sh -c "psql -d \"\${PGDATABASE:-railway}\" -At -F ' ' -c \"$COUNTS_SQL\"" | tr -d '\r' | grep -E '^[a-z_]+ [0-9]+$' > "$keep/counts-railway.txt" \
+  || echo "   (couldn't read Railway's row counts; the dump is kept, carrying on)"
 echo "   kept in $keep (sha256 $(cut -c1-16 "$keep/railway.dump.sha256")…)"
 
 echo "3/4 Vault and welcome video…"
