@@ -37,10 +37,12 @@ vault can't be read; without the backup key the backups can't be opened.
 
 ### Switching over from Railway
 
-1. Stop Railway's service so nothing changes there while copying: `railway down --service tc-hunter`
-   (undo: `railway redeploy --service tc-hunter`). Railway's database stays as it is.
-2. Run `deploy/mac/import-from-railway.sh`. It dumps the database from *inside* the Railway service
-   (the database never gets a public address), copies the vault and welcome video, and loads both.
+1. Run `deploy/mac/import-from-railway.sh` while Railway's app is still running: it dumps the database
+   from *inside* that app (the database never gets a public address) and copies the vault and welcome
+   video out of the app's volume, so the app must be up. The dump is one consistent snapshot.
+2. Straight after, stop Railway's app so it doesn't keep searching or applying: `railway down --service
+   tc-hunter --yes` (undo: `railway redeploy --service tc-hunter`). Railway's database stays as it is.
+   Anything Railway did in the minute between the two steps (at most a few scanned jobs) isn't copied.
 3. Open http://localhost:3310 and sign in as before. Passkeys and "remember this device" are tied to the
    address, so add them again if you use them.
 4. Stop the old pre-Railway stack if it's still running: `docker compose -p tc-hunter stop` (its

@@ -5,7 +5,7 @@
 #   2. dumps the Railway database from inside the Railway service (it never gets a public address)
 #   3. copies the vault (Gmail app password, employer-site passwords) and the welcome video
 #   4. loads all of it into the Mac copy and starts it on http://localhost:3310
-# Stop Railway's service first (docs/mac.md, "Switching over") so nothing changes there meanwhile.
+# Railway's app must be running (the copy is made from inside it); stop it straight after (docs/mac.md).
 set -euo pipefail
 cd "$(dirname "$0")"
 DC=(docker compose -f compose.yaml)
