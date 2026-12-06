@@ -18,7 +18,7 @@ const log = (event, extra = {}) => console.log(JSON.stringify({ at: new Date().t
 const env = { ...process.env };
 const DATA = env.TC_DATA_DIR || "/data";
 const VAULT = `${DATA}/vault`;
-const BACKUPS = `${DATA}/backups`;
+const BACKUPS = env.TC_BACKUP_DIR || `${DATA}/backups`;  // the Mac copy puts these in a folder on the Mac (deploy/mac)
 // The welcome video the admin uploads (Settings › People). Not in the nightly backup: the admin keeps the original.
 const MEDIA = `${DATA}/media`;
 
@@ -102,7 +102,9 @@ run("worker", ["--import", "tsx", "apps/worker/src/main.ts"], {
 });
 
 // 6. Nightly backup (condition 1 of accepted proposal P6, kept for Railway).
-const backupReady = Boolean(env.BACKUP_REMOTE && env.BACKUP_AGE_RECIPIENT && env.DATABASE_OWNER_URL);
+// BACKUP_LOCAL_ONLY=true (the Mac copy): keep the encrypted copies in BACKUPS and copy them nowhere else.
+const localOnly = env.BACKUP_LOCAL_ONLY === "true";
+const backupReady = Boolean((env.BACKUP_REMOTE || localOnly) && env.BACKUP_AGE_RECIPIENT && env.DATABASE_OWNER_URL);
 let backupRunning = false;
 
 function backup() {
@@ -110,7 +112,7 @@ function backup() {
   backupRunning = true;
   log("backup.started");
   const b = spawn("bash", ["/usr/local/bin/backup.sh"], {
-    env: { ...env, VAULT_DIR: VAULT, BACKUP_DIR: BACKUPS, BACKUP_KEEP_LOCAL_DAYS: env.BACKUP_KEEP_LOCAL_DAYS ?? "0" },
+    env: { ...env, VAULT_DIR: VAULT, BACKUP_DIR: BACKUPS, BACKUP_KEEP_LOCAL_DAYS: env.BACKUP_KEEP_LOCAL_DAYS ?? (localOnly ? "30" : "0") },
     stdio: "inherit",
   });
   b.on("exit", (code) => {

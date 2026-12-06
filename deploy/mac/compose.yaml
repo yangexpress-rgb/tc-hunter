@@ -1,0 +1,54 @@
+# TC Hunter on Yong's Mac (2026-12-06): replaces Railway. Same one-container image Railway ran
+# (deploy/railway/Dockerfile: web app, worker, applying browser, outbound gates, nightly backup)
+# plus its own Postgres 18. Docker Desktop restarts both when the Mac starts.
+#
+#   Address:  http://localhost:3310  (3000 belongs to Trading Magician)
+#   Settings: deploy/mac/.env (made by setup.sh, never committed)
+#   Data:     Docker volumes tc-hunter-mac_db and tc-hunter-mac_data (vault, welcome video)
+#   Backups:  every night into ~/TC-Hunter-Backups, encrypted to your age key
+#
+# See docs/mac.md.
+
+name: tc-hunter-mac
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tc_hunter
+      POSTGRES_USER: tc_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?run deploy/mac/setup.sh first}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tc_owner -d tc_hunter"]
+      interval: 10s
+      retries: 10
+    # No published port: only the app reaches it.
+
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/railway/Dockerfile
+    image: tc-hunter-mac-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: "3000"
+      DATABASE_OWNER_URL: postgres://tc_owner:${DB_OWNER_PASSWORD}@db:5432/tc_hunter
+      TC_PUBLIC_ORIGIN: ${TC_PUBLIC_ORIGIN:-http://localhost:3310}
+      TC_BACKUP_DIR: /backups
+      BACKUP_LOCAL_ONLY: "true"
+    ports:
+      # Only this Mac can open it. Leo's way in (if any) is added in front of this, see docs/mac.md.
+      - "127.0.0.1:${TC_PORT:-3310}:3000"
+    volumes:
+      - data:/data
+      - ${TC_BACKUP_FOLDER:-${HOME}/TC-Hunter-Backups}:/backups
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  db:
+  data:

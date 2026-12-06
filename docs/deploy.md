@@ -1,7 +1,7 @@
 # Running TC Hunter on a home server
 
-> **TC Hunter now runs on Railway** (Yong, 2026-11-14): see [railway.md](railway.md). This
-> home-server setup still works and is kept as a fallback.
+> **TC Hunter runs on Yong's Mac** (Yong, 2026-12-06): see [mac.md](mac.md). Railway
+> ([railway.md](railway.md)) is being retired. This Tailscale home-server setup is kept for reference.
 
 This is the household setup (design §7.1). It runs the same way on a small VPS.
 

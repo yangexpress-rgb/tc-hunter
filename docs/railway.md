@@ -1,5 +1,8 @@
 # Running TC Hunter on Railway
 
+> **TC Hunter is moving back to Yong's Mac** (Yong, 2026-12-06): see [mac.md](mac.md). This page stays
+> until the Railway project is removed.
+
 TC Hunter runs on Railway as **one service plus a Postgres database**. The one service
 holds the web app, the background worker, the two outbound gates and the nightly
 backup, so you pay for one small container instead of six. It replaces the home-server

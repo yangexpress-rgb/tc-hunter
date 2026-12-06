@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Copies TC Hunter's live data from Railway onto this Mac (docs/mac.md). Needs the Railway CLI,
+# signed in (`railway login`), and setup.sh already run. Replaces whatever the Mac copy holds.
+#   1. copies the two keys and the AI settings from Railway into .env (never printed)
+#   2. dumps the Railway database from inside the Railway service (it never gets a public address)
+#   3. copies the vault (Gmail app password, employer-site passwords) and the welcome video
+#   4. loads all of it into the Mac copy and starts it on http://localhost:3310
+# Stop Railway's service first (docs/mac.md, "Switching over") so nothing changes there meanwhile.
+set -euo pipefail
+cd "$(dirname "$0")"
+DC=(docker compose -f compose.yaml)
+PROJECT="${RAILWAY_PROJECT_ID:-050cdcd3-1273-46d8-adda-46c6ddf4e80b}"
+SERVICE="${RAILWAY_SERVICE:-tc-hunter}"
+umask 077
+
+[ -f .env ] || { echo "Run ./setup.sh first."; exit 1; }
+command -v railway >/dev/null || { echo "Install the Railway CLI (brew install railway) and run 'railway login'."; exit 1; }
+railway link --project "$PROJECT" --environment production --service "$SERVICE" >/dev/null
+
+set_var() {
+  NAME="$1" VALUE="$2" awk 'BEGIN{n=ENVIRON["NAME"]; v=ENVIRON["VALUE"]; done=0}
+    index($0, n"=")==1 {print n"="v; done=1; next} {print} END{if(!done) print n"="v}' .env > .env.tmp
+  mv .env.tmp .env
+}
+rssh() { railway ssh --project "$PROJECT" --environment production --service "$SERVICE" -- "$@"; }
+
+work="$(pwd)/import"
+rm -rf "$work"; mkdir -p "$work"
+trap 'rm -rf "$work"' EXIT
+
+echo "1/4 Keys and settings from Railway…"
+railway variables --service "$SERVICE" --environment production --json > "$work/vars.json"
+for k in TC_MASTER_KEY TC_VAULT_KEY ANTHROPIC_API_KEY REMEMBER_DEVICE_DAYS REQUIRE_MFA TC_PROMPT_CACHE TC_REQ_BATCH; do
+  v="$(K="$k" node -e 'const v=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))[process.env.K]; process.stdout.write(v ?? "")' "$work/vars.json")"
+  [ -n "$v" ] && set_var "$k" "$v"
+done
+rm -f "$work/vars.json"
+
+echo "2/4 Database (dumped inside Railway)…"
+# base64 keeps the binary dump intact through the terminal connection; \r and banner lines are dropped.
+rssh sh -c 'pg_dump --format=custom --no-owner "$DATABASE_OWNER_URL" | base64 -w 76; echo "#END $(pg_dump --version)"' \
+  | tr -d '\r' > "$work/db.b64"
+grep -q '^#END ' "$work/db.b64" || { echo "The database copy didn't finish. Nothing on this Mac was changed."; exit 1; }
+grep -E '^[A-Za-z0-9+/=]+$' "$work/db.b64" | base64 -D > "$work/db.dump"
+echo "   $(wc -c < "$work/db.dump" | tr -d ' ') bytes"
+
+echo "3/4 Vault and welcome video…"
+rssh sh -c 'cd /data && tar -czf - vault media | base64 -w 76; echo "#END $(find vault media -type f | wc -l)"' \
+  | tr -d '\r' > "$work/files.b64"
+want="$(grep '^#END ' "$work/files.b64" | awk '{print $2}')"
+[ -n "$want" ] || { echo "The vault copy didn't finish. Nothing on this Mac was changed."; exit 1; }
+grep -E '^[A-Za-z0-9+/=]+$' "$work/files.b64" | base64 -D > "$work/files.tgz"
+got="$(tar -tzf "$work/files.tgz" | grep -vc '/$' || true)"
+[ "$got" = "$want" ] || { echo "Vault copy incomplete ($got of $want files). Nothing on this Mac was changed."; exit 1; }
+echo "   $got files"
+
+echo "4/4 Loading into the Mac copy…"
+"${DC[@]}" stop app >/dev/null 2>&1 || true
+"${DC[@]}" up -d --wait db
+"${DC[@]}" exec -T db psql -U tc_owner -d postgres -v ON_ERROR_STOP=1 -q \
+  -c "DROP DATABASE IF EXISTS tc_hunter WITH (FORCE)" -c "CREATE DATABASE tc_hunter OWNER tc_owner" \
+  -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'tc_app') THEN CREATE ROLE tc_app NOLOGIN NOBYPASSRLS; END IF; END \$\$"
+"${DC[@]}" exec -T db pg_restore -U tc_owner -d tc_hunter --no-owner --exit-on-error < "$work/db.dump"
+"${DC[@]}" run --rm --no-deps -T --user root --entrypoint sh -v "$work:/import:ro" app \
+  -c 'rm -rf /data/vault /data/media && tar -C /data -xzf /import/files.tgz && chown -R 1000:1000 /data'
+"${DC[@]}" up -d app
+
+printf "Starting"
+for _ in $(seq 1 60); do
+  if curl -fsS "http://localhost:${TC_PORT:-3310}/api/health" >/dev/null 2>&1; then
+    echo; echo "Done. Open http://localhost:${TC_PORT:-3310} and sign in as before."; exit 0
+  fi
+  printf "."; sleep 3
+done
+echo; echo "TC Hunter didn't answer yet. Look at: docker compose -f deploy/mac/compose.yaml logs --tail 80 app"; exit 1

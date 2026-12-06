@@ -40,7 +40,7 @@ export default async function JobSitesSettingsPage(props: PageProps) {
               <legend>{site.name} <span className="muted">· {site.covers}</span> {siteOn.get(site.id as never) ? <span className="ok">On</span> : <span className="warn">Off</span>}</legend>
               {keys.filter((k) => k.site === site.id).map((k) => (
                 <label key={k.name}>{k.label}
-                  <span className="muted small"> {k.saved ? `· saved, ends in ${k.tail}` : k.fromRailway ? "· set on Railway" : "· not set"}</span>
+                  <span className="muted small"> {k.saved ? `· saved, ends in ${k.tail}` : k.fromRailway ? "· set in the server settings" : "· not set"}</span>
                   <input name={k.name} type={k.name === "USAJOBS_EMAIL" ? "email" : "password"} autoComplete="off" placeholder={k.saved || k.fromRailway ? "Leave blank to keep" : ""} />
                   {k.saved ? <span className="small"><input type="checkbox" name="remove" value={k.name} /> Remove the saved key</span> : null}
                 </label>
