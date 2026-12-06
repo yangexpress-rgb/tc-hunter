@@ -11,7 +11,7 @@ its own Postgres 18, under Docker Desktop. Files: `deploy/mac/`.
 | Who can open it | Only this Mac (the port listens on 127.0.0.1). Yong chose "just me for now": Leo's account and data are kept, with no way in until one is added (see below). |
 | Settings | `deploy/mac/.env`, made by `setup.sh`, never committed |
 | Data | Docker volumes `tc-hunter-mac_db` (database) and `tc-hunter-mac_data` (vault, welcome video) |
-| Backups | every night at 03:15 UTC into `~/TC-Hunter-Backups`, encrypted to `~/tc-hunter-backup.key`; 30 days kept. Time Machine copies the folder. |
+| Backups | every night at 03:15 UTC, encrypted to `~/tc-hunter-backup.key`, 30 days kept, into `TC_BACKUP_FOLDER`. On Yong's Mac that is an iCloud Drive folder (`~/Library/Mobile Documents/com~apple~CloudDocs/TC-Hunter-Backups`), so a copy lives off the Mac; the files are age-encrypted before iCloud sees them. |
 | Desktop app | 0.3.0 and later open http://localhost:3310 |
 
 The Mac must be on and awake for scheduled searches, email checks and applying. When it sleeps, they
