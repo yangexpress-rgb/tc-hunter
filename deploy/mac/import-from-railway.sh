@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Copies TC Hunter's live data from Railway onto this Mac (docs/mac.md). Needs the Railway CLI,
 # signed in (`railway login`), and setup.sh already run. Replaces whatever the Mac copy holds.
-#   1. copies the two keys and the AI settings from Railway into .env (never printed)
+#   1. copies the two keys and sign-in settings from Railway into .env (never printed; no AI key: Yong 2026-12-06 stays on No AI)
 #   2. dumps the Railway database from inside the Railway service (it never gets a public address)
 #   3. copies the vault (Gmail app password, employer-site passwords) and the welcome video
 #   4. loads all of it into the Mac copy and starts it on http://localhost:3310
@@ -35,7 +35,7 @@ trap 'rm -rf "$work"' EXIT
 
 echo "1/4 Keys and settings from Railway…"
 railway variables --service "$SERVICE" --environment production --json > "$work/vars.json"
-for k in TC_MASTER_KEY TC_VAULT_KEY ANTHROPIC_API_KEY REMEMBER_DEVICE_DAYS REQUIRE_MFA TC_PROMPT_CACHE TC_REQ_BATCH; do
+for k in TC_MASTER_KEY TC_VAULT_KEY REMEMBER_DEVICE_DAYS REQUIRE_MFA TC_PROMPT_CACHE TC_REQ_BATCH; do
   v="$(K="$k" node -e 'const v=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))[process.env.K]; process.stdout.write(v ?? "")' "$work/vars.json")"
   [ -n "$v" ] && set_var "$k" "$v"
 done

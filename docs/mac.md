@@ -49,6 +49,9 @@ vault can't be read; without the backup key the backups can't be opened.
    volumes stay until you remove them).
 5. After a few days of use, and only with Yong's OK, delete the Railway project.
 
+TC Hunter stays on **No AI** (Yong, 2026-12-06): the import doesn't copy Railway's Anthropic key, and
+nothing on the Mac needs an AI key to start.
+
 ## Day to day
 
 - **Updates:** `cd ~/tc-hunter && git pull && docker compose -f deploy/mac/compose.yaml up -d --build`.
