@@ -24,7 +24,9 @@ set_var() {
 }
 rssh() { railway ssh --project "$PROJECT" --environment production --service "$SERVICE" -- "$@"; }
 
+COUNTS_SQL="select 'user_account' t, count(*) from user_account union all select 'applicant', count(*) from applicant union all select 'job_posting', count(*) from job_posting union all select 'match', count(*) from match union all select 'application', count(*) from application union all select 'document', count(*) from document union all select 'answer_bank_item', count(*) from answer_bank_item union all select 'standing_answer', count(*) from standing_answer union all select 'resume_file', count(*) from resume_file union all select 'application_stage_event', count(*) from application_stage_event order by 1"
 work="$(pwd)/import"
+keep="$(grep -E '^TC_BACKUP_FOLDER=' .env | cut -d= -f2-)"; keep="${keep:-$HOME/TC-Hunter-Backups}/railway-final-$(date +%Y%m%d-%H%M%S)"
 rm -rf "$work"; mkdir -p "$work"
 trap 'rm -rf "$work"' EXIT
 
@@ -43,6 +45,12 @@ rssh sh -c 'pg_dump --format=custom --no-owner "$DATABASE_OWNER_URL" | base64 -w
 grep -q '^#END ' "$work/db.b64" || { echo "The database copy didn't finish. Nothing on this Mac was changed."; exit 1; }
 grep -E '^[A-Za-z0-9+/=]+$' "$work/db.b64" | base64 -D > "$work/db.dump"
 echo "   $(wc -c < "$work/db.dump" | tr -d ' ') bytes"
+# Keep the final Railway dump (and its checksum and row counts) beside the backups, off Railway for good.
+mkdir -p "$keep"
+cp "$work/db.dump" "$keep/railway.dump"
+( cd "$keep" && shasum -a 256 railway.dump > railway.dump.sha256 && wc -c < railway.dump | tr -d ' ' > railway.dump.size )
+rssh sh -c "psql \"\$DATABASE_OWNER_URL\" -At -F ' ' -c \"$COUNTS_SQL\"" | tr -d '\r' | grep -E '^[a-z_]+ [0-9]+$' > "$keep/counts-railway.txt"
+echo "   kept in $keep (sha256 $(cut -c1-16 "$keep/railway.dump.sha256")…)"
 
 echo "3/4 Vault and welcome video…"
 rssh sh -c 'cd /data && tar -czf - vault media | base64 -w 76; echo "#END $(find vault media -type f | wc -l)"' \
@@ -68,6 +76,8 @@ echo "4/4 Loading into the Mac copy…"
 printf "Starting"
 for _ in $(seq 1 60); do
   if curl -fsS "http://localhost:${TC_PORT:-3310}/api/health" >/dev/null 2>&1; then
+    "${DC[@]}" exec -T db psql -U tc_owner -d tc_hunter -At -F ' ' -c "$COUNTS_SQL" > "$keep/counts-mac.txt"
+    if diff -q "$keep/counts-railway.txt" "$keep/counts-mac.txt" >/dev/null; then echo "Row counts match Railway."; else echo "ROW COUNTS DIFFER:"; diff "$keep/counts-railway.txt" "$keep/counts-mac.txt" || true; fi
     echo; echo "Done. Open http://localhost:${TC_PORT:-3310} and sign in as before."; exit 0
   fi
   printf "."; sleep 3
