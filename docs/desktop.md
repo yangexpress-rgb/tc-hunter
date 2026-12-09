@@ -9,7 +9,7 @@ through a real browser engine, and handed to the server through the relay endpoi
 
 | File | What it does |
 | --- | --- |
-| `main.js` | The window (loads `https://tc-hunter-production.up.railway.app`, or `TC_ORIGIN`). TC Hunter's own pages open in the app; any other address opens in the default browser. Closing the window keeps the app (and the reader) running; Quit ends it. "Open TC Hunter when this computer starts" is a login item, on by default. `--proof <site> …` mode. |
+| `main.js` | The window (loads `http://localhost:3310` since 0.3.0, the Mac copy in [mac.md](mac.md); `TC_ORIGIN` or `origin` in the app's prefs.json changes it). TC Hunter's own pages open in the app; any other address opens in the default browser. Closing the window keeps the app (and the reader) running; Quit ends it. "Open TC Hunter when this computer starts" is a login item, on by default. `--proof <site> …` mode. |
 | `reader.js` | When to read: one minute after the window loads, every 6 hours, and 45 minutes before the next scheduled search (`nextSearchAt` from `GET /api/ext/workday`). Talks to TC Hunter *from the app's own window* (`fetch` in that page), so the calls carry the window's sign-in. No pairing key. |
 | `workday.js` | Reads one site in a hidden window (`persist:workday-reader` partition, separate from TC Hunter's sign-in): loads the board page, then asks the board's own job service from that page, one request every 3 s, the same requests the extension made. Read-only: no new windows, no downloads, no navigation off `*.myworkdayjobs.com`, never signs in, fills, clicks or applies. |
 | `preload.js` | `window.tcDesktop` for TC Hunter's own pages only: `status()`, `readNow()`, `openAtLogin()`, `setOpenAtLogin()`. |

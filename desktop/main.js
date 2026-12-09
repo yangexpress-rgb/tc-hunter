@@ -10,7 +10,9 @@ const path = require("node:path");
 const prefs = require("./prefs");
 const reader = require("./reader");
 
-const ORIGIN = (process.env.TC_ORIGIN || "https://tc-hunter-production.up.railway.app").replace(/\/$/, "");
+// TC Hunter runs on this Mac since 2026-12-06 (deploy/mac, port 3310; 3000 is Trading Magician's).
+// TC_ORIGIN, or "origin" in the app's prefs.json, points the window somewhere else.
+const ORIGIN = (process.env.TC_ORIGIN || prefs.read().origin || "http://localhost:3310").replace(/\/$/, "");
 const sameOrigin = (u) => { try { return new URL(u).origin === ORIGIN; } catch { return false; } };
 
 // ---------------------------------------------------------------------------

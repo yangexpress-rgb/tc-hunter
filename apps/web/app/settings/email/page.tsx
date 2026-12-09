@@ -114,7 +114,7 @@ export default async function EmailSettingsPage(props: PageProps) {
           <p>
             {googleSaved
               ? <>Saved here{google.find((k) => k.name === "TC_GOOGLE_CLIENT_ID")?.updatedAt ? ` on ${ago(google.find((k) => k.name === "TC_GOOGLE_CLIENT_ID")!.updatedAt)}` : ""}. Each person can now connect their own Gmail.</>
-              : <>Set as Railway variables. Each person can now connect their own Gmail.</>}
+              : <>Set in the server settings. Each person can now connect their own Gmail.</>}
           </p>
         ) : null}
         <Details summary={client ? "Setup steps, and changing the sign-in" : "Setup steps"}>
@@ -134,7 +134,7 @@ export default async function EmailSettingsPage(props: PageProps) {
             <form action={saveGoogleAction} className="stack">
               {google.map((k) => (
                 <label key={k.name}>{k.label}
-                  <span className="muted small"> {k.saved ? `· saved, ends in ${k.tail}` : k.fromRailway ? "· set on Railway" : "· not set"}</span>
+                  <span className="muted small"> {k.saved ? `· saved, ends in ${k.tail}` : k.fromRailway ? "· set in the server settings" : "· not set"}</span>
                   <input name={k.name} type={k.name === "TC_GOOGLE_CLIENT_SECRET" ? "password" : "text"} autoComplete="off" required={!k.saved && !k.fromRailway}
                     placeholder={k.saved || k.fromRailway ? "Leave blank to keep" : k.name === "TC_GOOGLE_CLIENT_ID" ? "…apps.googleusercontent.com" : "GOCSPX-…"} />
                 </label>

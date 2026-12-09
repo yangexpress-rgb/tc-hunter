@@ -102,7 +102,7 @@ export default async function ApplyingSettingsPage(props: PageProps) {
             ) : null}
           </>
         ) : <NeedsConfirm what="Adding a key" />}
-        <p className="muted small">The Claude key stays where it is today: ANTHROPIC_API_KEY on Railway.</p>
+        <p className="muted small">The Claude key stays where it is today: ANTHROPIC_API_KEY in the server settings.</p>
       </section>
       <section className="card" id="applying">
         <h2>Applying for you</h2>
